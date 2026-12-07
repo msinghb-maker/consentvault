@@ -119,7 +119,7 @@ main#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
 .pre{white-space:pre-wrap;margin:0 0 10px}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:14px}
 .panel h3{font-size:16px;margin-bottom:8px}
-.tplbody{white-space:pre-wrap;max-height:220px;overflow-y:auto;padding:12px;background:var(--surface2);border-radius:10px;font-size:16px}
+.tplbody{white-space:pre-wrap;max-height:340px;overflow-y:auto;padding:12px;background:var(--surface2);border-radius:10px;font-size:16px}
 .check{display:flex;gap:14px;align-items:flex-start;min-height:52px;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer}
 .check:last-child{border-bottom:0}
 .check input{width:28px;height:28px;flex:0 0 28px;margin:0;accent-color:var(--accent)}
@@ -153,6 +153,8 @@ main#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
 .keys button{min-height:68px;border-radius:50%;aspect-ratio:1;border:1px solid var(--border);background:var(--surface);font-size:26px;font-weight:600;cursor:pointer;touch-action:manipulation}
 .keys button:active{background:var(--accent-soft)}
 .keys .blank{visibility:hidden}
+.qopts input[type=radio]{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.qopts .detail{flex:1;min-width:180px;min-height:44px;padding:6px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:16px}
 .hide{display:none!important}
 @media print{ nav.nav,.top .actions,.toast{display:none} body{overflow:visible;height:auto} }
 </style>
@@ -517,20 +519,22 @@ function openClient(id){
 function openTemplate(id){
   const t = id ? S.templates.find(x => x.id === id) : null;
   const itemsText = t ? t.items.map(i => (i.required ? "" : "? ") + i.text).join("\n") : "";
+  const qsText = t ? (t.questions || []).join("\n") : "";
   const m = modal({
     title: t ? "Edit template" : "New template", wide: true,
     body: `<div class="grid2"><label class="field"><span>Form title *</span><input id="tTitle" value="${esc(t ? t.title : "")}"></label>
       <label class="field"><span>Category</span><input id="tCat" value="${esc(t ? t.category : "General")}"></label>
       <label class="field"><span>Valid for (months, 0 = no expiry)</span><input id="tVal" type="number" inputmode="numeric" min="0" max="120" value="${t ? t.validityMonths : 12}"></label></div>
       <label class="field"><span>Consent wording shown to the client *</span><textarea id="tBody" style="min-height:200px">${esc(t ? t.body : "")}</textarea></label>
-      <label class="field"><span>Consent tick-boxes – one per line. Start a line with ? to make it optional; others are required.</span><textarea id="tItems">${esc(itemsText)}</textarea></label>`,
+      <label class="field"><span>Consent tick-boxes – one per line. Start a line with ? to make it optional; others are required.</span><textarea id="tItems">${esc(itemsText)}</textarea></label>
+      <label class="field"><span>Health questionnaire – one yes/no question per line (optional). The client must answer every question.</span><textarea id="tQs" style="min-height:160px">${esc(qsText)}</textarea></label>`,
     foot: `${t ? `<button class="btn danger" id="tDel" style="margin-right:auto">Delete</button><button class="btn" id="tDup">Duplicate</button>` : ""}<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="tSave">Save</button>`
   });
   const read = () => {
     const title = m.q("#tTitle").value.trim(), body = m.q("#tBody").value.trim();
     if(!title || !body){ toast("A title and the consent wording are required"); return null; }
     const items = m.q("#tItems").value.split("\n").map(l => l.trim()).filter(Boolean).map(l => l.charAt(0) === "?" ? {text: l.slice(1).trim(), required: false} : {text: l, required: true}).filter(i => i.text);
-    return {title, body, items, category: m.q("#tCat").value.trim() || "General", validityMonths: Math.max(0, Math.min(120, parseInt(m.q("#tVal").value, 10) || 0)), updatedAt: new Date().toISOString()};
+    return {title, body, items, questions: m.q("#tQs").value.split("\n").map(l => l.trim()).filter(Boolean), category: m.q("#tCat").value.trim() || "General", validityMonths: Math.max(0, Math.min(120, parseInt(m.q("#tVal").value, 10) || 0)), updatedAt: new Date().toISOString()};
   };
   m.q("#tSave").addEventListener("click", async () => {
     const d = read(); if(!d) return;
@@ -587,7 +591,7 @@ function openConsentForm(opts){
   const drawTpl = () => {
     const t = tpl();
     m.q("#tplBox").innerHTML = `<h3 style="font-size:18px;margin-bottom:8px">${esc(t.title)}</h3><div class="tplbody">${esc(t.body)}</div>
-      <div style="margin-top:8px">${t.items.map((i, n) => `<label class="check"><input type="checkbox" data-item="${n}"><span>${esc(i.text)} ${i.required ? `<span class="req" title="Required">*</span>` : `<span class="sub">(optional)</span>`}</span></label>`).join("") || `<p class="note">This form has no tick-boxes; the signature confirms agreement to the wording above.</p>`}</div>`;
+      <div style="margin-top:8px">${t.items.map((i, n) => `<label class="check"><input type="checkbox" data-item="${n}"><span>${esc(i.text)} ${i.required ? `<span class="req" title="Required">*</span>` : `<span class="sub">(optional)</span>`}</span></label>`).join("") || `<p class="note">This form has no tick-boxes; the signature confirms agreement to the wording above.</p>`}</div>${questionsHtml(t)}`;
     if(!expTouched) m.q("#fExp").value = t.validityMonths ? addMonths(todayISO(), t.validityMonths) : "";
   };
   const syncClient = () => {
@@ -617,6 +621,8 @@ function openConsentForm(opts){
       const items = t.items.map((i, n) => ({text: i.text, required: i.required, accepted: boxes[n] ? boxes[n].checked : false}));
       const missing = items.filter(i => i.required && !i.accepted);
       if(missing.length){ toast("Please tick all required items (*)"); return; }
+      const answers = (t.questions || []).map((q, n) => { const r = m.q(`input[name="q${n}"]:checked`), dEl = m.q(`[data-qd="${n}"]`); return {text: q, answer: r ? r.value : "", detail: dEl ? dEl.value.trim() : ""}; });
+      if(answers.some(a => !a.answer)){ toast("Please answer every health question (Yes or No)"); return; }
       const signer = m.q("#fSigner").value.trim(); if(!signer){ toast("Enter the name of the person signing"); m.q("#fSigner").focus(); return; }
       const proxy = m.q("#fProxy").checked, rel = m.q("#fRel").value.trim();
       if(proxy && !rel){ toast("Enter the signer’s relationship to the client"); m.q("#fRel").focus(); return; }
@@ -625,17 +631,36 @@ function openConsentForm(opts){
       const ref = "CV-" + signedDate.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
       const rec = {
         id: uid(), ref, clientId: client.id, clientName: client.name, clientDob: client.dob || "", templateId: t.id, templateTitle: t.title, templateBody: t.body,
-        items, signerName: signer, onBehalf: proxy, relationship: proxy ? rel : "", signature: padC.toDataURL(),
+        items, answers, signerName: signer, onBehalf: proxy, relationship: proxy ? rel : "", signature: padC.toDataURL(),
         practitionerName: m.q("#fPrac").value.trim(), practitionerSignature: padP.isEmpty() ? "" : padP.toDataURL(),
         signedAt: now.toISOString(), signedDate, expiresAt: m.q("#fExp").value || "", createdAt: now.toISOString(), withdrawnAt: "", withdrawReason: ""
       };
-      rec.hash = await sha256([rec.ref, rec.clientName, rec.templateTitle, rec.templateBody, JSON.stringify(rec.items), rec.signerName, rec.signedAt, rec.signature].join("|"));
+      rec.hash = await sha256([rec.ref, rec.clientName, rec.templateTitle, rec.templateBody, JSON.stringify(rec.items), JSON.stringify(rec.answers), rec.signerName, rec.signedAt, rec.signature].join("|"));
       if(cv === "__new"){ if(!(await save("clients", client))) return; S.clients.push(client); await log("client.create", client.name, client.id); }
       if(!(await save("consents", rec))) return;
       S.consents.push(rec); await log("consent.sign", `${t.title} – ${client.name} (${ref})`, rec.id);
       m.close(); refresh(); toast("Consent saved"); openConsent(rec.id);
     } finally { if(btn.isConnected) btn.disabled = false; }
   });
+}
+
+/* ---------- health questionnaire helpers ---------- */
+function questionsHtml(t){
+  const qs = t.questions || []; if(!qs.length) return "";
+  return `<h3 style="margin:16px 0 4px;font-size:17px">Health questionnaire</h3><p class="note" style="margin:0 0 6px">Your answers are confidential. Please answer every question.</p>` +
+    qs.map((q, n) => `<div style="padding:10px 0;border-bottom:1px solid var(--border)"><div>${esc(q)} <span class="req">*</span></div>
+      <div class="qopts" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <label class="btn small"><input type="radio" name="q${n}" value="no"> No</label>
+        <label class="btn small"><input type="radio" name="q${n}" value="yes"> Yes</label>
+        <input class="detail" data-qd="${n}" placeholder="Details (if yes)" autocomplete="off"></div></div>`).join("");
+}
+function answersView(c){
+  const a = c.answers || []; if(!a.length) return "";
+  return `<div class="panel"><h3>Health questionnaire</h3>${a.map(x => `<div class="item-line"><span style="min-width:56px;font-weight:700">${x.answer === "yes" ? "⚠️ Yes" : "No"}</span><span>${esc(x.text)}${x.detail ? ` <span class="sub">– ${esc(x.detail)}</span>` : ""}</span></div>`).join("")}</div>`;
+}
+function answersHTML(c){
+  const a = c.answers || []; if(!a.length) return "";
+  return `<h2>Health questionnaire (confidential)</h2><table>${a.map(x => `<tr><td>${x.answer === "yes" ? "<b>YES</b>" : "No"}</td><td>${esc(x.text)}${x.detail ? " – " + esc(x.detail) : ""}</td></tr>`).join("")}</table>`;
 }
 
 /* ---------- view consent ---------- */
@@ -649,7 +674,7 @@ img{max-width:320px;border:1px solid #d7dde3;border-radius:6px;display:block}.ha
 <h2>Client</h2><table><tr><td>Name</td><td>${esc(c.clientName)}</td></tr>${c.clientDob ? `<tr><td>Date of birth</td><td>${esc(fmtDate(c.clientDob))}</td></tr>` : ""}</table>
 <h2>${esc(c.templateTitle)}</h2><div class="body">${esc(c.templateBody)}</div>
 <h2>Confirmations</h2><table>${c.items.map(i => `<tr><td>${i.accepted ? "☑ Agreed" : "☐ Declined"}</td><td>${esc(i.text)}${i.required ? " *" : ""}</td></tr>`).join("") || "<tr><td colspan=2>No tick-boxes on this form.</td></tr>"}</table>
-<h2>Signature</h2><table><tr><td>Signed by</td><td>${esc(c.signerName)}${c.onBehalf ? " (on behalf of client – " + esc(c.relationship) + ")" : ""}</td></tr>
+${answersHTML(c)}<h2>Signature</h2><table><tr><td>Signed by</td><td>${esc(c.signerName)}${c.onBehalf ? " (on behalf of client – " + esc(c.relationship) + ")" : ""}</td></tr>
 <tr><td>Date and time</td><td>${esc(fmtDateTime(c.signedAt))}</td></tr><tr><td>Valid until</td><td>${c.expiresAt ? esc(fmtDate(c.expiresAt)) : "No expiry"}</td></tr>
 ${c.withdrawnAt ? `<tr><td>Withdrawn</td><td>${esc(fmtDateTime(c.withdrawnAt))}${c.withdrawReason ? " – " + esc(c.withdrawReason) : ""}</td></tr>` : ""}</table>
 <p><img src="${esc(c.signature)}" alt="Client signature"></p>
@@ -685,7 +710,7 @@ function openConsent(id){
       ${c.practitionerName ? `<dt>Practitioner</dt><dd>${esc(c.practitionerName)}</dd>` : ""}</dl></div>
       <div class="panel"><h3>Wording agreed to</h3><div class="tplbody">${esc(c.templateBody)}</div>
         <div style="margin-top:8px">${c.items.map(i => `<div class="item-line"><span>${i.accepted ? "☑" : "☐"}</span><span>${esc(i.text)}</span></div>`).join("")}</div></div>
-      <div class="panel"><h3>Signatures</h3><img class="sigimg" src="${esc(c.signature)}" alt="Client signature" style="width:min(380px,100%)">
+      ${answersView(c)}<div class="panel"><h3>Signatures</h3><img class="sigimg" src="${esc(c.signature)}" alt="Client signature" style="width:min(380px,100%)">
         ${c.practitionerSignature ? `<p class="sub" style="margin:12px 0 4px">Practitioner</p><img class="sigimg" src="${esc(c.practitionerSignature)}" alt="Practitioner signature" style="width:min(380px,100%)">` : ""}
         ${c.hash ? `<p class="note" style="word-break:break-all;margin:12px 0 0">Integrity fingerprint (SHA-256): ${esc(c.hash)}</p>` : ""}</div>
       <div class="panel"><h3>Activity</h3>${events.length ? events.map(a => `<div class="item-line"><span class="sub" style="min-width:160px">${esc(fmtDateTime(a.ts))}</span><span>${esc(a.action)} – ${esc(a.detail)}</span></div>`).join("") : `<p class="note">No activity logged.</p>`}</div>`,
