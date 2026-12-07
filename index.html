@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ConsentVault – Client Consent Manager</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Client consent management with signatures, stored privately on this device.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ConsentVault">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface2:#eef1f4; --text:#14202b; --muted:#5d6b78; --border:#d7dde3;
+  --accent:#0f766e; --accent-ink:#ffffff; --accent-soft:#d9f0ed;
+  --danger:#b42318; --danger-soft:#fde8e6; --warn:#a15c07; --warn-soft:#fdf0d5; --ok:#116b3a; --ok-soft:#dcf4e5;
+  --shadow:0 2px 10px rgba(16,32,48,.08);
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1419; --surface:#18212a; --surface2:#222d38; --text:#e9eef3; --muted:#9aa9b6; --border:#2f3c49;
+    --accent:#2dd4bf; --accent-ink:#062925; --accent-soft:#12403c;
+    --danger:#ff8a80; --danger-soft:#43201d; --warn:#f6c15a; --warn-soft:#3f3016; --ok:#6fdc9c; --ok-soft:#173a27;
+    --shadow:0 2px 10px rgba(0,0,0,.4); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1419; --surface:#18212a; --surface2:#222d38; --text:#e9eef3; --muted:#9aa9b6; --border:#2f3c49;
+  --accent:#2dd4bf; --accent-ink:#062925; --accent-soft:#12403c;
+  --danger:#ff8a80; --danger-soft:#43201d; --warn:#f6c15a; --warn-soft:#3f3016; --ok:#6fdc9c; --ok-soft:#173a27;
+  --shadow:0 2px 10px rgba(0,0,0,.4); color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.2}
+.app{display:flex;flex-direction:column-reverse;height:100%}
+nav.nav{display:flex;background:var(--surface);border-top:1px solid var(--border);flex:0 0 auto}
+nav.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;
+  text-decoration:none;color:var(--muted);font-size:12px;font-weight:600}
+nav.nav a .ic{font-size:22px;line-height:1}
+nav.nav a.on{color:var(--accent)}
+nav.nav .brand,nav.nav .navfoot{display:none}
+main#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
+@media (min-width:900px){
+  .app{flex-direction:row}
+  nav.nav{flex-direction:column;width:232px;border-top:0;border-right:1px solid var(--border);padding:18px 12px;gap:4px}
+  nav.nav .brand{display:block;font-size:20px;font-weight:800;padding:6px 12px 18px;letter-spacing:-.02em}
+  nav.nav .brand small{display:block;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0}
+  nav.nav a{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;min-height:52px;padding:0 14px;border-radius:12px;font-size:16px}
+  nav.nav a.on{background:var(--accent-soft)}
+  nav.nav .navfoot{display:block;margin-top:auto}
+}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px 8px;flex-wrap:wrap}
+.top h1{font-size:28px;letter-spacing:-.02em}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.content{padding:8px 24px 40px;max-width:1100px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;
+  border:1px solid var(--border);background:var(--surface);font-weight:600;cursor:pointer;touch-action:manipulation}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.danger{background:var(--danger);color:#fff;border-color:transparent}
+.btn.ghost{background:transparent}
+.btn.small{min-height:40px;padding:0 14px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:active{transform:scale(.98)}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface2);cursor:pointer;font-size:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:8px 0 22px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:34px;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:14px}
+.stat.warn b{color:var(--warn)} .stat.ok b{color:var(--ok)} .stat.bad b{color:var(--danger)}
+.section{margin:22px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+.section h2{font-size:19px}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;min-height:68px;padding:12px 16px;
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;cursor:pointer;touch-action:manipulation}
+.row:active{background:var(--surface2)}
+.row-main{display:flex;flex-direction:column;min-width:0}
+.row-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:0 0 auto}
+.sub{color:var(--muted);font-size:14px}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700}
+.badge.active{background:var(--ok-soft);color:var(--ok)}
+.badge.expired{background:var(--warn-soft);color:var(--warn)}
+.badge.withdrawn{background:var(--danger-soft);color:var(--danger)}
+.badge.none{background:var(--surface2);color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--border);border-radius:14px}
+.search,.field input,.field select,.field textarea{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;
+  border:1px solid var(--border);background:var(--surface);font-size:17px}
+.search{margin:6px 0 14px}
+.field textarea{min-height:110px;resize:vertical}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field>span{font-size:14px;font-weight:600;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:6px 0 14px}
+.filters .search,.filters select{margin:0}
+.filters select{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);font-size:17px}
+@media (max-width:640px){.filters{grid-template-columns:1fr}}
+.overlay{position:fixed;inset:0;background:rgba(8,14,20,.55);display:flex;align-items:center;justify-content:center;z-index:50;
+  padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
+.sheet{background:var(--bg);border-radius:20px;width:min(600px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.sheet.wide{width:min(860px,100%)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.sheet-head h2{font-size:21px}
+.sheet-body{padding:18px 20px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1}
+.sheet-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;background:var(--surface);border-top:1px solid var(--border);flex-wrap:wrap}
+.pre{white-space:pre-wrap;margin:0 0 10px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.panel h3{font-size:16px;margin-bottom:8px}
+.tplbody{white-space:pre-wrap;max-height:220px;overflow-y:auto;padding:12px;background:var(--surface2);border-radius:10px;font-size:16px}
+.check{display:flex;gap:14px;align-items:flex-start;min-height:52px;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer}
+.check:last-child{border-bottom:0}
+.check input{width:28px;height:28px;flex:0 0 28px;margin:0;accent-color:var(--accent)}
+.req{color:var(--danger);font-weight:700}
+.pad{position:relative;border:2px dashed var(--border);border-radius:14px;background:#fff;overflow:hidden}
+.pad canvas{display:block;width:100%;aspect-ratio:1000/320;touch-action:none;cursor:crosshair}
+.pad .line{position:absolute;left:5%;right:5%;bottom:22%;border-bottom:1.5px solid #9aa4ad;pointer-events:none}
+.pad .x{position:absolute;left:3%;bottom:24%;color:#9aa4ad;font-size:22px;pointer-events:none}
+.pad .hint{position:absolute;left:0;right:0;top:10px;text-align:center;color:#8b97a3;font-size:14px;pointer-events:none}
+.pad .pad-clear{position:absolute;right:10px;top:8px;background:#eef1f4;color:#14202b;border-color:#d7dde3}
+.pad.signed .hint{display:none}
+.sigimg{max-width:100%;background:#fff;border:1px solid var(--border);border-radius:10px;display:block}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:16px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;word-break:break-word}
+@media (max-width:520px){.kv{grid-template-columns:1fr}.kv dt{margin-top:6px}}
+.item-line{display:flex;gap:10px;padding:4px 0}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--bg);
+  padding:12px 20px;border-radius:99px;z-index:90;font-weight:600;box-shadow:var(--shadow);max-width:90%;text-align:center}
+@media (min-width:900px){.toast{bottom:30px}}
+.banner{background:var(--warn-soft);color:var(--warn);padding:10px 24px;font-weight:600;font-size:15px}
+.note{font-size:14px;color:var(--muted)}
+.lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
+.pinwrap{text-align:center;width:min(340px,100%)}
+.pinwrap h2{font-size:24px;margin-bottom:6px}
+.dots{display:flex;gap:14px;justify-content:center;margin:20px 0 6px;height:18px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted)}
+.dots i.f{background:var(--accent);border-color:var(--accent)}
+.pinmsg{min-height:24px;color:var(--danger);font-weight:600;margin-bottom:8px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.keys button{min-height:68px;border-radius:50%;aspect-ratio:1;border:1px solid var(--border);background:var(--surface);font-size:26px;font-weight:600;cursor:pointer;touch-action:manipulation}
+.keys button:active{background:var(--accent-soft)}
+.keys .blank{visibility:hidden}
+.hide{display:none!important}
+@media print{ nav.nav,.top .actions,.toast{display:none} body{overflow:visible;height:auto} }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main id="main"></main>
+</div>
+<div id="lockHost"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- helpers ---------- */
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const pad2 = n => String(n).padStart(2, "0");
+const isoDate = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+const todayISO = () => isoDate(new Date());
+function addMonths(iso, n){ const d = new Date(iso + "T00:00:00"); d.setMonth(d.getMonth() + n); return isoDate(d); }
+function addDays(iso, n){ const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoDate(d); }
+function fmtDate(iso){ if(!iso) return "—"; const d = new Date(iso.length > 10 ? iso : iso + "T00:00:00"); return isNaN(d) ? iso : d.toLocaleDateString(undefined, {year:"numeric", month:"short", day:"numeric"}); }
+function fmtDateTime(iso){ const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString(undefined, {year:"numeric", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}); }
+async function sha256(str){
+  try{ if(!(window.crypto && crypto.subtle)) return ""; const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join(""); }catch(e){ return ""; }
+}
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+/* ---------- database layer (IndexedDB, with in-memory fallback) ---------- */
+const STORES = ["clients","templates","consents","audit","meta"];
+const KEYPATH = {clients:"id", templates:"id", consents:"id", audit:"id", meta:"key"};
+let idb = null, persistent = false;
+const mem = {}; STORES.forEach(s => mem[s] = new Map());
+
+function openDB(){
+  return new Promise(res => {
+    try{
+      const r = indexedDB.open("consentvault", 1);
+      r.onupgradeneeded = () => { const d = r.result; STORES.forEach(s => { if(!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath: KEYPATH[s]}); }); };
+      r.onsuccess = () => { idb = r.result; persistent = true; res(); };
+      r.onerror = () => res(); r.onblocked = () => res();
+    }catch(e){ res(); }
+  });
+}
+function tx(store, mode, fn){
+  return new Promise((res, rej) => {
+    const t = idb.transaction(store, mode); let r;
+    try{ r = fn(t.objectStore(store)); }catch(e){ rej(e); return; }
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const DB = {
+  all: s => persistent ? tx(s, "readonly", o => o.getAll()) : Promise.resolve(Array.from(mem[s].values())),
+  put: (s, v) => persistent ? tx(s, "readwrite", o => o.put(v)) : (mem[s].set(v[KEYPATH[s]], v), Promise.resolve()),
+  del: (s, k) => persistent ? tx(s, "readwrite", o => o.delete(k)) : (mem[s].delete(k), Promise.resolve()),
+  clear: s => persistent ? tx(s, "readwrite", o => o.clear()) : (mem[s].clear(), Promise.resolve())
+};
+
+/* ---------- state ---------- */
+const S = {clients:[], templates:[], consents:[], audit:[], settings:{key:"settings", practitioner:"", org:"", pinSalt:"", pinHash:"", seeded:false}};
+const ui = {clientQ:"", conQ:"", conStatus:"all", conTpl:"all"};
+let cur = "dashboard";
+
+async function save(store, rec){
+  try{ await DB.put(store, rec); return true; }
+  catch(e){ toast("Could not save – storage error. Please make a backup."); return false; }
+}
+async function log(action, detail, refId){
+  const a = {id: uid(), ts: new Date().toISOString(), action, detail: detail || "", refId: refId || ""};
+  S.audit.push(a); await save("audit", a);
+}
+async function loadAll(){
+  S.clients = await DB.all("clients"); S.templates = await DB.all("templates");
+  S.consents = await DB.all("consents"); S.audit = await DB.all("audit");
+  const meta = await DB.all("meta"); const st = meta.find(m => m.key === "settings");
+  if(st) S.settings = Object.assign(S.settings, st);
+}
+
+/* ---------- seed templates ---------- */
+function seedTemplates(){
+  const now = new Date().toISOString();
+  const mk = (title, category, validityMonths, body, items) => ({
+    id: uid(), title, category, validityMonths, body, builtin: true, updatedAt: now,
+    items: items.map(t => t.charAt(0) === "?" ? {text: t.slice(1).trim(), required:false} : {text:t, required:true})
+  });
+  return [
+    mk("General service consent", "General", 12,
+`I confirm that the nature and purpose of the services proposed for me, their expected benefits, and the main risks and alternatives have been explained in a way I understand. I have had the chance to ask questions and my questions were answered.
+
+I understand that taking part is voluntary, that I may withdraw this consent at any time by telling my practitioner, and that withdrawing will not affect my right to future care or services.`,
+      ["I understand the services that will be provided to me","I have had the chance to ask questions and they were answered","I understand I can withdraw my consent at any time","?I agree to receive appointment reminders by SMS or email"]),
+    mk("Photo & media release", "Media", 12,
+`I agree that photographs or video recordings of me may be taken by the organisation for the purposes selected below. I understand that I will not be paid for their use, that they will be stored securely, and that I may withdraw this permission at any time. Withdrawal will stop future use but cannot recall material that has already been published.`,
+      ["I consent to photographs or recordings being taken for my clinical or case record","?I consent to use of my images in internal training materials","?I consent to use of my images on the organisation’s website or social media"]),
+    mk("Data protection & privacy notice", "Privacy", 0,
+`The organisation will collect, store and use my personal information to provide services to me, meet legal duties and keep accurate records. My information will only be shared with people who need it for those purposes, or where the law requires it. I have been told how long my records are kept, how to ask to see or correct my information, and how to complain.
+
+I understand I may withdraw optional consents at any time.`,
+      ["I have read or had explained the privacy notice","I consent to my personal information being stored and used as described","?I consent to being contacted about news, events or feedback surveys"]),
+    mk("Telehealth / remote services consent", "General", 12,
+`I agree to receive some services by phone or video. I understand the benefits and limits of remote services, that technology can fail, that privacy at my own location is my responsibility, and that I can ask for an in-person appointment instead. Sessions will not be recorded unless I agree separately in writing.`,
+      ["I understand the benefits and limits of remote services","I will join from a private location where possible","I understand how to reach someone if the connection fails or I need urgent help","?I agree to a session recording being made"])
+  ];
+}
+
+/* ---------- derived ---------- */
+function status(c){ if(c.withdrawnAt) return "withdrawn"; if(c.expiresAt && c.expiresAt < todayISO()) return "expired"; return "active"; }
+const STATUS_LABEL = {active:"Active", expired:"Expired", withdrawn:"Withdrawn"};
+const badge = c => { const s = status(c); return `<span class="badge ${s}">${STATUS_LABEL[s]}</span>`; };
+const sortedClients = () => S.clients.slice().sort((a, b) => a.name.localeCompare(b.name));
+const consentsFor = id => S.consents.filter(c => c.clientId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/* ---------- modal system ---------- */
+let modals = [];
+function modal(o){
+  const el = document.createElement("div"); el.className = "overlay";
+  el.innerHTML = `<div class="sheet${o.wide ? " wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
+    <div class="sheet-head"><h2>${esc(o.title)}</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="sheet-body">${o.body}</div>${o.foot ? `<div class="sheet-foot">${o.foot}</div>` : ""}</div>`;
+  document.body.appendChild(el);
+  const api = {
+    el, q: s => el.querySelector(s), qa: s => Array.from(el.querySelectorAll(s)),
+    close(){ if(!el.isConnected) return; el.remove(); modals = modals.filter(m => m !== api); if(o.onClose) o.onClose(); }
+  };
+  el.addEventListener("click", e => { if(e.target.closest("[data-close]")) api.close(); });
+  modals.push(api); return api;
+}
+function confirmDialog(o){
+  return new Promise(res => {
+    let done = false;
+    const finish = v => { if(done) return; done = true; m.close(); res(v); };
+    const m = modal({
+      title: o.title,
+      body: `<p class="pre">${esc(o.message)}</p>` + (o.typeText ? `<label class="field"><span>Type ${esc(o.typeText)} to confirm</span><input id="cfmType" autocomplete="off" autocapitalize="characters" autocorrect="off"></label>` : ""),
+      foot: `<button class="btn ghost" data-close>Cancel</button><button class="btn ${o.danger ? "danger" : "primary"}" id="cfmOk" ${o.typeText ? "disabled" : ""}>${esc(o.ok || "Confirm")}</button>`,
+      onClose: () => finish(false)
+    });
+    if(o.typeText) m.q("#cfmType").addEventListener("input", e => { m.q("#cfmOk").disabled = e.target.value.trim().toUpperCase() !== o.typeText; });
+    m.q("#cfmOk").addEventListener("click", () => finish(true));
+  });
+}
+document.addEventListener("keydown", e => { if(e.key === "Escape" && modals.length) modals[modals.length - 1].close(); });
+
+/* ---------- signature pad ---------- */
+function createPad(host, hint){
+  host.classList.add("pad");
+  host.innerHTML = `<canvas></canvas><div class="line"></div><div class="x">×</div><div class="hint">${esc(hint)}</div><button type="button" class="btn small pad-clear">Clear</button>`;
+  const cv = host.querySelector("canvas"), W = 1000, H = 320; cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const reset = () => { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = "#0b1620"; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
+  reset();
+  let drawing = false, last = null, ink = false;
+  const pos = e => { const r = cv.getBoundingClientRect(); return {x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height, p:e.pressure}; };
+  const width = (e, p) => e.pointerType === "pen" ? 1.5 + (p || .5) * 5.5 : 4;
+  cv.addEventListener("pointerdown", e => {
+    e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    drawing = true; last = pos(e); ink = true; host.classList.add("signed");
+    ctx.lineWidth = width(e, last.p); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x + .01, last.y + .01); ctx.stroke();
+  });
+  cv.addEventListener("pointermove", e => {
+    if(!drawing) return; e.preventDefault();
+    const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+    evs.forEach(ev => { const p = pos(ev); ctx.lineWidth = width(e, p.p); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; });
+  });
+  const end = () => { drawing = false; };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); cv.addEventListener("pointerleave", end);
+  host.querySelector(".pad-clear").addEventListener("click", () => { reset(); ink = false; host.classList.remove("signed"); });
+  return { isEmpty: () => !ink, toDataURL: () => cv.toDataURL("image/png") };
+}
+
+/* ---------- PIN pad ---------- */
+function pinPad(host, o){
+  let pin = "", busy = false;
+  host.innerHTML = `<div class="pinwrap"><h2>${esc(o.title)}</h2><div class="sub">${esc(o.sub || "")}</div>
+    <div class="dots">${"<i></i>".repeat(6)}</div><div class="pinmsg" aria-live="polite"></div>
+    <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}
+    <button class="blank" tabindex="-1" aria-hidden="true"></button><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="Delete">⌫</button></div>
+    ${o.extra || ""}</div>`;
+  const dots = host.querySelectorAll(".dots i"), msg = host.querySelector(".pinmsg");
+  const draw = () => dots.forEach((d, i) => d.classList.toggle("f", i < pin.length));
+  host.querySelector(".keys").addEventListener("click", async e => {
+    const b = e.target.closest("[data-k]"); if(!b || busy) return;
+    const k = b.dataset.k; msg.textContent = "";
+    if(k === "del") pin = pin.slice(0, -1); else if(pin.length < 6) pin += k;
+    draw();
+    if(pin.length === 6){
+      busy = true; const p = pin; pin = "";
+      const err = await o.onSubmit(p);
+      busy = false; if(err){ msg.textContent = err; } draw();
+    }
+  });
+  return { setTitle: (t, s) => { host.querySelector("h2").textContent = t; host.querySelector(".sub").textContent = s || ""; }, message: t => { msg.textContent = t; } };
+}
+async function hashPin(salt, pin){ return sha256(salt + ":" + pin); }
+let fails = 0, lockedUntil = 0, idleTimer = null;
+function lockNow(){
+  if(!S.settings.pinHash || $("#lockHost .lock")) return;
+  modals.slice().forEach(m => m.close());
+  const host = $("#lockHost"); host.innerHTML = `<div class="lock"><div id="lockPad"></div></div>`;
+  pinPad($("#lockPad"), {
+    title: "ConsentVault is locked", sub: "Enter your 6-digit PIN",
+    onSubmit: async pin => {
+      if(Date.now() < lockedUntil) return "Too many attempts. Wait " + Math.ceil((lockedUntil - Date.now()) / 1000) + "s.";
+      if(await hashPin(S.settings.pinSalt, pin) === S.settings.pinHash){ fails = 0; host.innerHTML = ""; armIdle(); return null; }
+      fails++; if(fails >= 5){ lockedUntil = Date.now() + 30000; fails = 0; return "Too many attempts. Try again in 30s."; }
+      return "Incorrect PIN";
+    }
+  });
+}
+function armIdle(){
+  clearTimeout(idleTimer);
+  if(S.settings.pinHash) idleTimer = setTimeout(lockNow, 5 * 60 * 1000);
+}
+["pointerdown","keydown"].forEach(ev => document.addEventListener(ev, () => { if(!$("#lockHost .lock")) armIdle(); }, true));
+document.addEventListener("visibilitychange", () => { if(document.hidden && S.settings.pinHash) { clearTimeout(idleTimer); idleTimer = setTimeout(lockNow, 60 * 1000); } });
+
+/* ---------- navigation & shell ---------- */
+const NAV = [["dashboard","🏠","Dashboard"],["clients","👥","Clients"],["consents","📝","Consents"],["templates","📄","Templates"],["settings","⚙️","Settings"]];
+function renderNav(){
+  $("#nav").innerHTML = `<div class="brand">🛡️ ConsentVault<small>Client consent records</small></div>` +
+    NAV.map(n => `<a href="#${n[0]}" class="${cur === n[0] ? "on" : ""}"><span class="ic">${n[1]}</span><span>${n[2]}</span></a>`).join("") +
+    `<div class="navfoot">${S.settings.pinHash ? `<button class="btn ghost" style="width:100%" data-act="lock">🔒 Lock now</button>` : ""}</div>`;
+}
+const head = (t, actions) => `${persistent ? "" : `<div class="banner">Browser storage is unavailable here, so records will be lost when this page closes. Use Settings → Backup often.</div>`}<div class="top"><h1>${esc(t)}</h1><div class="actions">${actions || ""}</div></div>`;
+function go(){
+  const v = (location.hash || "#dashboard").slice(1); cur = VIEWS[v] ? v : "dashboard";
+  renderNav(); $("#main").scrollTop = 0; VIEWS[cur]();
+}
+function refresh(){ renderNav(); VIEWS[cur](); }
+
+/* ---------- views ---------- */
+const consentRow = c => {
+  const exp = c.withdrawnAt ? "Withdrawn " + fmtDate(c.withdrawnAt) : c.expiresAt ? "Expires " + fmtDate(c.expiresAt) : "No expiry";
+  return `<button class="row" data-act="open-consent" data-id="${c.id}"><div class="row-main"><strong>${esc(c.clientName)}</strong>
+    <span class="sub">${esc(c.templateTitle)} · signed ${fmtDate(c.signedDate)}</span></div>
+    <div class="row-side">${badge(c)}<span class="sub">${esc(exp)}</span></div></button>`;
+};
+const VIEWS = {
+  dashboard(){
+    const cs = S.consents, t = todayISO(), soonLimit = addDays(t, 30);
+    const n = s => cs.filter(c => status(c) === s).length;
+    const soon = cs.filter(c => status(c) === "active" && c.expiresAt && c.expiresAt <= soonLimit).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
+    const lapsed = cs.filter(c => status(c) === "expired").sort((a, b) => b.expiresAt.localeCompare(a.expiresAt)).slice(0, 5);
+    const recent = cs.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+    $("#main").innerHTML = head("Dashboard", `<button class="btn primary" data-act="new-consent">＋ New consent</button>`) + `<div class="content">
+      <div class="cards">
+        <div class="stat"><b>${S.clients.length}</b><span>Clients</span></div>
+        <div class="stat ok"><b>${n("active")}</b><span>Active consents</span></div>
+        <div class="stat warn"><b>${soon.length}</b><span>Expiring in 30 days</span></div>
+        <div class="stat bad"><b>${n("expired")}</b><span>Expired</span></div>
+        <div class="stat"><b>${n("withdrawn")}</b><span>Withdrawn</span></div>
+      </div>
+      ${soon.length ? `<div class="section"><h2>Expiring soon</h2></div><div class="list">${soon.map(consentRow).join("")}</div>` : ""}
+      ${lapsed.length ? `<div class="section"><h2>Recently expired – needs renewal</h2></div><div class="list">${lapsed.map(consentRow).join("")}</div>` : ""}
+      <div class="section"><h2>Recent consents</h2><a href="#consents" class="sub">View all</a></div>
+      ${recent.length ? `<div class="list">${recent.map(consentRow).join("")}</div>` : `<div class="empty">No consent records yet. Tap <b>New consent</b> to capture the first one.</div>`}
+    </div>`;
+  },
+  clients(){
+    $("#main").innerHTML = head("Clients", `<button class="btn primary" data-act="new-client">＋ New client</button>`) +
+      `<div class="content"><input id="q" class="search" type="search" placeholder="Search by name, phone or email" value="${esc(ui.clientQ)}"><div id="list" class="list"></div></div>`;
+    const draw = () => {
+      const q = ui.clientQ.trim().toLowerCase();
+      const rows = sortedClients().filter(c => !q || [c.name, c.phone, c.email].join(" ").toLowerCase().includes(q));
+      $("#list").innerHTML = rows.length ? rows.map(c => {
+        const cs = consentsFor(c.id), act = cs.filter(x => status(x) === "active").length;
+        const b = !cs.length ? `<span class="badge none">No consent</span>` : act ? `<span class="badge active">${act} active</span>` : `<span class="badge expired">None active</span>`;
+        return `<button class="row" data-act="open-client" data-id="${c.id}"><div class="row-main"><strong>${esc(c.name)}</strong>
+          <span class="sub">${esc([c.phone, c.email].filter(Boolean).join(" · ") || "No contact details")}</span></div><div class="row-side">${b}
+          <span class="sub">${cs.length} record${cs.length === 1 ? "" : "s"}</span></div></button>`;
+      }).join("") : `<div class="empty">${S.clients.length ? "No clients match your search." : "No clients yet. Add one, or create a client while capturing a consent."}</div>`;
+    };
+    $("#q").addEventListener("input", e => { ui.clientQ = e.target.value; draw(); }); draw();
+  },
+  consents(){
+    $("#main").innerHTML = head("Consent records", `<button class="btn primary" data-act="new-consent">＋ New consent</button>`) + `<div class="content">
+      <div class="filters"><input id="q" class="search" type="search" placeholder="Search client, form or reference" value="${esc(ui.conQ)}">
+      <select id="fs"><option value="all">All statuses</option>${Object.keys(STATUS_LABEL).map(k => `<option value="${k}" ${ui.conStatus === k ? "selected" : ""}>${STATUS_LABEL[k]}</option>`).join("")}</select>
+      <select id="ft"><option value="all">All forms</option>${S.templates.map(t => `<option value="${t.id}" ${ui.conTpl === t.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></div>
+      <div id="list" class="list"></div></div>`;
+    const draw = () => {
+      const q = ui.conQ.trim().toLowerCase();
+      const rows = S.consents.filter(c => (ui.conStatus === "all" || status(c) === ui.conStatus) && (ui.conTpl === "all" || c.templateId === ui.conTpl) &&
+        (!q || [c.clientName, c.templateTitle, c.ref].join(" ").toLowerCase().includes(q))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      $("#list").innerHTML = rows.length ? rows.map(consentRow).join("") : `<div class="empty">${S.consents.length ? "No records match these filters." : "No consent records yet."}</div>`;
+    };
+    $("#q").addEventListener("input", e => { ui.conQ = e.target.value; draw(); });
+    $("#fs").addEventListener("change", e => { ui.conStatus = e.target.value; draw(); });
+    $("#ft").addEventListener("change", e => { ui.conTpl = e.target.value; draw(); });
+    draw();
+  },
+  templates(){
+    $("#main").innerHTML = head("Consent form templates", `<button class="btn primary" data-act="new-template">＋ New template</button>`) + `<div class="content">
+      <p class="note">Templates are generic starting points. Have wording reviewed by qualified legal counsel for your jurisdiction before use. Editing a template never changes records already signed, because each record stores its own copy of the wording.</p>
+      <div class="list">${S.templates.length ? S.templates.map(t => `<button class="row" data-act="edit-template" data-id="${t.id}"><div class="row-main"><strong>${esc(t.title)}</strong>
+        <span class="sub">${esc(t.category || "General")} · ${t.items.length} item${t.items.length === 1 ? "" : "s"}</span></div>
+        <div class="row-side"><span class="sub">${t.validityMonths ? "Valid " + t.validityMonths + " months" : "No expiry"}</span></div></button>`).join("") : `<div class="empty">No templates. Create one to start capturing consents.</div>`}</div></div>`;
+  },
+  settings(){
+    const s = S.settings, hasPin = !!s.pinHash;
+    $("#main").innerHTML = head("Settings") + `<div class="content">
+      <div class="panel"><h3>Organisation</h3>
+        <div class="grid2"><label class="field"><span>Organisation name</span><input id="sOrg" value="${esc(s.org)}" autocomplete="off"></label>
+        <label class="field"><span>Default practitioner name</span><input id="sPrac" value="${esc(s.practitioner)}" autocomplete="off"></label></div>
+        <button class="btn primary" data-act="save-settings">Save</button></div>
+      <div class="panel"><h3>Screen lock</h3>
+        <p class="note">${hasPin ? "A PIN is set. The app locks after 5 minutes of inactivity." : "Set a 6-digit PIN so the app locks when it is idle or left unattended."} This is a screen lock only – it does not encrypt data stored on the device, so also use an iPad passcode.</p>
+        <div class="actions">${hasPin ? `<button class="btn" data-act="lock">🔒 Lock now</button><button class="btn" data-act="change-pin">Change PIN</button><button class="btn" data-act="remove-pin">Remove PIN</button>` : `<button class="btn primary" data-act="set-pin">Set PIN</button>`}</div></div>
+      <div class="panel"><h3>Data &amp; backup</h3>
+        <p class="note">All data is stored in a database inside this browser on this device (${persistent ? "IndexedDB" : "temporary memory only"}). It never leaves the device unless you export it. Clearing Safari website data, or removing the app, can delete it – so back up regularly and keep backups somewhere secure.</p>
+        <div class="actions"><button class="btn primary" data-act="backup">Backup &amp; restore</button><button class="btn danger" data-act="erase">Erase all data</button></div></div>
+      <div class="panel"><h3>Audit trail</h3>
+        <p class="note">Every create, edit, withdrawal and deletion is logged. ${S.audit.length} entries.</p>
+        <button class="btn" data-act="audit">View recent activity</button></div>
+    </div>`;
+  }
+};
+
+/* ---------- client modal ---------- */
+function openClient(id){
+  const c = id ? S.clients.find(x => x.id === id) : null;
+  const recs = c ? consentsFor(c.id) : [];
+  const m = modal({
+    title: c ? "Client" : "New client", wide: true,
+    body: `<div class="grid2"><label class="field"><span>Full name *</span><input id="cName" value="${esc(c ? c.name : "")}" autocomplete="off"></label>
+      <label class="field"><span>Date of birth</span><input id="cDob" type="date" value="${esc(c ? c.dob : "")}"></label>
+      <label class="field"><span>Phone</span><input id="cPhone" type="tel" value="${esc(c ? c.phone : "")}"></label>
+      <label class="field"><span>Email</span><input id="cEmail" type="email" value="${esc(c ? c.email : "")}" autocapitalize="off"></label></div>
+      <label class="field"><span>Notes</span><textarea id="cNotes">${esc(c ? c.notes : "")}</textarea></label>
+      ${c ? `<div class="section"><h2>Consent records</h2></div>${recs.length ? `<div class="list">${recs.map(consentRow).join("")}</div>` : `<div class="empty">No consent records for this client yet.</div>`}` : ""}`,
+    foot: `${c ? `<button class="btn danger" id="cDel" style="margin-right:auto">Delete client</button><button class="btn" id="cNew">＋ New consent</button>` : ""}<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="cSave">Save</button>`
+  });
+  m.q("#cSave").addEventListener("click", async () => {
+    const name = m.q("#cName").value.trim(); if(!name){ toast("Please enter the client’s name"); m.q("#cName").focus(); return; }
+    const rec = Object.assign(c || {id: uid(), createdAt: new Date().toISOString()}, {name, dob: m.q("#cDob").value, phone: m.q("#cPhone").value.trim(), email: m.q("#cEmail").value.trim(), notes: m.q("#cNotes").value.trim(), updatedAt: new Date().toISOString()});
+    if(!(await save("clients", rec))) return;
+    if(!c) S.clients.push(rec);
+    await log(c ? "client.update" : "client.create", name, rec.id);
+    m.close(); refresh(); toast("Client saved");
+  });
+  if(c){
+    m.q("#cNew").addEventListener("click", () => { m.close(); openConsentForm({clientId: c.id}); });
+    m.q("#cDel").addEventListener("click", async () => {
+      const ok = await confirmDialog({title: "Delete client?", message: `This permanently deletes ${c.name} and ${recs.length} consent record${recs.length === 1 ? "" : "s"}. This cannot be undone. Consider a backup first.`, ok: "Delete", danger: true});
+      if(!ok) return;
+      try{ for(const r of recs) await DB.del("consents", r.id); await DB.del("clients", c.id); }catch(e){ toast("Delete failed"); return; }
+      S.consents = S.consents.filter(r => r.clientId !== c.id); S.clients = S.clients.filter(x => x.id !== c.id);
+      await log("client.delete", c.name + " (+" + recs.length + " records)", c.id);
+      m.close(); refresh(); toast("Client deleted");
+    });
+  }
+}
+
+/* ---------- template modal ---------- */
+function openTemplate(id){
+  const t = id ? S.templates.find(x => x.id === id) : null;
+  const itemsText = t ? t.items.map(i => (i.required ? "" : "? ") + i.text).join("\n") : "";
+  const m = modal({
+    title: t ? "Edit template" : "New template", wide: true,
+    body: `<div class="grid2"><label class="field"><span>Form title *</span><input id="tTitle" value="${esc(t ? t.title : "")}"></label>
+      <label class="field"><span>Category</span><input id="tCat" value="${esc(t ? t.category : "General")}"></label>
+      <label class="field"><span>Valid for (months, 0 = no expiry)</span><input id="tVal" type="number" inputmode="numeric" min="0" max="120" value="${t ? t.validityMonths : 12}"></label></div>
+      <label class="field"><span>Consent wording shown to the client *</span><textarea id="tBody" style="min-height:200px">${esc(t ? t.body : "")}</textarea></label>
+      <label class="field"><span>Consent tick-boxes – one per line. Start a line with ? to make it optional; others are required.</span><textarea id="tItems">${esc(itemsText)}</textarea></label>`,
+    foot: `${t ? `<button class="btn danger" id="tDel" style="margin-right:auto">Delete</button><button class="btn" id="tDup">Duplicate</button>` : ""}<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="tSave">Save</button>`
+  });
+  const read = () => {
+    const title = m.q("#tTitle").value.trim(), body = m.q("#tBody").value.trim();
+    if(!title || !body){ toast("A title and the consent wording are required"); return null; }
+    const items = m.q("#tItems").value.split("\n").map(l => l.trim()).filter(Boolean).map(l => l.charAt(0) === "?" ? {text: l.slice(1).trim(), required: false} : {text: l, required: true}).filter(i => i.text);
+    return {title, body, items, category: m.q("#tCat").value.trim() || "General", validityMonths: Math.max(0, Math.min(120, parseInt(m.q("#tVal").value, 10) || 0)), updatedAt: new Date().toISOString()};
+  };
+  m.q("#tSave").addEventListener("click", async () => {
+    const d = read(); if(!d) return;
+    const rec = Object.assign(t || {id: uid(), builtin: false}, d);
+    if(!(await save("templates", rec))) return;
+    if(!t) S.templates.push(rec);
+    await log(t ? "template.update" : "template.create", d.title, rec.id); m.close(); refresh(); toast("Template saved");
+  });
+  if(t){
+    m.q("#tDup").addEventListener("click", async () => {
+      const d = read(); if(!d) return;
+      const rec = Object.assign({id: uid(), builtin: false}, d, {title: d.title + " (copy)"});
+      if(!(await save("templates", rec))) return; S.templates.push(rec); await log("template.create", rec.title, rec.id); m.close(); refresh(); toast("Template duplicated");
+    });
+    m.q("#tDel").addEventListener("click", async () => {
+      const ok = await confirmDialog({title: "Delete template?", message: "Existing signed records keep their own copy of the wording and are not affected.", ok: "Delete", danger: true}); if(!ok) return;
+      try{ await DB.del("templates", t.id); }catch(e){ toast("Delete failed"); return; }
+      S.templates = S.templates.filter(x => x.id !== t.id); await log("template.delete", t.title, t.id); m.close(); refresh(); toast("Template deleted");
+    });
+  }
+}
+
+/* ---------- new consent form ---------- */
+function openConsentForm(opts){
+  opts = opts || {};
+  if(!S.templates.length){ toast("Create a consent template first"); location.hash = "#templates"; return; }
+  const clients = sortedClients();
+  const selClient = opts.clientId || (clients.length ? clients[0].id : "__new");
+  const m = modal({
+    title: "New consent", wide: true,
+    body: `<div class="panel"><h3>1 · Client and form</h3>
+        <div class="grid2"><label class="field"><span>Client</span><select id="fClient">${clients.map(c => `<option value="${c.id}" ${c.id === selClient ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="__new" ${selClient === "__new" ? "selected" : ""}>＋ New client…</option></select></label>
+        <label class="field"><span>Consent form</span><select id="fTpl">${S.templates.map(t => `<option value="${t.id}" ${t.id === opts.templateId ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></label></div>
+        <div id="newClient" class="grid2 hide"><label class="field"><span>Full name *</span><input id="nName" autocomplete="off"></label>
+          <label class="field"><span>Date of birth</span><input id="nDob" type="date"></label>
+          <label class="field"><span>Phone</span><input id="nPhone" type="tel"></label>
+          <label class="field"><span>Email</span><input id="nEmail" type="email" autocapitalize="off"></label></div></div>
+      <div class="panel"><h3>2 · Read and confirm</h3><div id="tplBox"></div></div>
+      <div class="panel"><h3>3 · Signature</h3>
+        <label class="field"><span>Name of person signing *</span><input id="fSigner" autocomplete="off"></label>
+        <label class="check" style="border:0;min-height:44px"><input type="checkbox" id="fProxy"><span>Signing on behalf of the client (parent, guardian or authorised representative)</span></label>
+        <label class="field hide" id="relBox"><span>Relationship to client *</span><input id="fRel" autocomplete="off"></label>
+        <div id="padClient"></div></div>
+      <div class="panel"><h3>4 · Practitioner (optional countersignature)</h3>
+        <div class="grid2"><label class="field"><span>Practitioner name</span><input id="fPrac" value="${esc(S.settings.practitioner)}" autocomplete="off"></label>
+        <label class="field"><span>Consent valid until</span><input id="fExp" type="date"></label></div>
+        <div id="padPrac"></div></div>`,
+    foot: `<button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="fSave">Save signed consent</button>`
+  });
+  const padC = createPad(m.q("#padClient"), "Sign here with your finger or Apple Pencil");
+  const padP = createPad(m.q("#padPrac"), "Practitioner signature (optional)");
+  let expTouched = false;
+  const tpl = () => S.templates.find(t => t.id === m.q("#fTpl").value);
+  const drawTpl = () => {
+    const t = tpl();
+    m.q("#tplBox").innerHTML = `<h3 style="font-size:18px;margin-bottom:8px">${esc(t.title)}</h3><div class="tplbody">${esc(t.body)}</div>
+      <div style="margin-top:8px">${t.items.map((i, n) => `<label class="check"><input type="checkbox" data-item="${n}"><span>${esc(i.text)} ${i.required ? `<span class="req" title="Required">*</span>` : `<span class="sub">(optional)</span>`}</span></label>`).join("") || `<p class="note">This form has no tick-boxes; the signature confirms agreement to the wording above.</p>`}</div>`;
+    if(!expTouched) m.q("#fExp").value = t.validityMonths ? addMonths(todayISO(), t.validityMonths) : "";
+  };
+  const syncClient = () => {
+    const v = m.q("#fClient").value, isNew = v === "__new";
+    m.q("#newClient").classList.toggle("hide", !isNew);
+    if(!isNew && !m.q("#fProxy").checked){ const c = S.clients.find(x => x.id === v); m.q("#fSigner").value = c ? c.name : ""; }
+  };
+  m.q("#fClient").addEventListener("change", syncClient);
+  m.q("#nName").addEventListener("input", e => { if(!m.q("#fProxy").checked) m.q("#fSigner").value = e.target.value; });
+  m.q("#fTpl").addEventListener("change", drawTpl);
+  m.q("#fExp").addEventListener("input", () => { expTouched = true; });
+  m.q("#fProxy").addEventListener("change", e => {
+    m.q("#relBox").classList.toggle("hide", !e.target.checked);
+    if(e.target.checked) m.q("#fSigner").value = ""; else syncClient();
+  });
+  drawTpl(); syncClient();
+
+  m.q("#fSave").addEventListener("click", async () => {
+    const btn = m.q("#fSave"); btn.disabled = true;
+    try{
+      let client; const cv = m.q("#fClient").value;
+      if(cv === "__new"){
+        const name = m.q("#nName").value.trim(); if(!name){ toast("Enter the new client’s name"); m.q("#nName").focus(); return; }
+        client = {id: uid(), name, dob: m.q("#nDob").value, phone: m.q("#nPhone").value.trim(), email: m.q("#nEmail").value.trim(), notes: "", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()};
+      } else client = S.clients.find(x => x.id === cv);
+      const t = tpl(), boxes = m.qa("[data-item]");
+      const items = t.items.map((i, n) => ({text: i.text, required: i.required, accepted: boxes[n] ? boxes[n].checked : false}));
+      const missing = items.filter(i => i.required && !i.accepted);
+      if(missing.length){ toast("Please tick all required items (*)"); return; }
+      const signer = m.q("#fSigner").value.trim(); if(!signer){ toast("Enter the name of the person signing"); m.q("#fSigner").focus(); return; }
+      const proxy = m.q("#fProxy").checked, rel = m.q("#fRel").value.trim();
+      if(proxy && !rel){ toast("Enter the signer’s relationship to the client"); m.q("#fRel").focus(); return; }
+      if(padC.isEmpty()){ toast("A signature is required"); return; }
+      const now = new Date(), signedDate = isoDate(now);
+      const ref = "CV-" + signedDate.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+      const rec = {
+        id: uid(), ref, clientId: client.id, clientName: client.name, clientDob: client.dob || "", templateId: t.id, templateTitle: t.title, templateBody: t.body,
+        items, signerName: signer, onBehalf: proxy, relationship: proxy ? rel : "", signature: padC.toDataURL(),
+        practitionerName: m.q("#fPrac").value.trim(), practitionerSignature: padP.isEmpty() ? "" : padP.toDataURL(),
+        signedAt: now.toISOString(), signedDate, expiresAt: m.q("#fExp").value || "", createdAt: now.toISOString(), withdrawnAt: "", withdrawReason: ""
+      };
+      rec.hash = await sha256([rec.ref, rec.clientName, rec.templateTitle, rec.templateBody, JSON.stringify(rec.items), rec.signerName, rec.signedAt, rec.signature].join("|"));
+      if(cv === "__new"){ if(!(await save("clients", client))) return; S.clients.push(client); await log("client.create", client.name, client.id); }
+      if(!(await save("consents", rec))) return;
+      S.consents.push(rec); await log("consent.sign", `${t.title} – ${client.name} (${ref})`, rec.id);
+      m.close(); refresh(); toast("Consent saved"); openConsent(rec.id);
+    } finally { if(btn.isConnected) btn.disabled = false; }
+  });
+}
+
+/* ---------- view consent ---------- */
+function recordHTML(c){
+  const st = STATUS_LABEL[status(c)];
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Consent record ${esc(c.ref)}</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px/1.5 -apple-system,Segoe UI,Arial,sans-serif;max-width:760px;margin:30px auto;padding:0 20px;color:#14202b}h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 8px;border-bottom:1px solid #d7dde3;padding-bottom:4px}
+table{border-collapse:collapse;width:100%}td{padding:5px 8px;vertical-align:top;border-bottom:1px solid #eef1f4}td:first-child{color:#5d6b78;width:34%}.body{white-space:pre-wrap;background:#f3f5f7;padding:12px;border-radius:8px}
+img{max-width:320px;border:1px solid #d7dde3;border-radius:6px;display:block}.hash{font:12px monospace;word-break:break-all;color:#5d6b78}.st{display:inline-block;padding:2px 10px;border-radius:99px;background:#eef1f4;font-weight:700;font-size:14px}</style></head><body>
+<h1>${esc(S.settings.org || "Consent record")}</h1><div>Consent record ${esc(c.ref)} · <span class="st">${esc(st)}</span></div>
+<h2>Client</h2><table><tr><td>Name</td><td>${esc(c.clientName)}</td></tr>${c.clientDob ? `<tr><td>Date of birth</td><td>${esc(fmtDate(c.clientDob))}</td></tr>` : ""}</table>
+<h2>${esc(c.templateTitle)}</h2><div class="body">${esc(c.templateBody)}</div>
+<h2>Confirmations</h2><table>${c.items.map(i => `<tr><td>${i.accepted ? "☑ Agreed" : "☐ Declined"}</td><td>${esc(i.text)}${i.required ? " *" : ""}</td></tr>`).join("") || "<tr><td colspan=2>No tick-boxes on this form.</td></tr>"}</table>
+<h2>Signature</h2><table><tr><td>Signed by</td><td>${esc(c.signerName)}${c.onBehalf ? " (on behalf of client – " + esc(c.relationship) + ")" : ""}</td></tr>
+<tr><td>Date and time</td><td>${esc(fmtDateTime(c.signedAt))}</td></tr><tr><td>Valid until</td><td>${c.expiresAt ? esc(fmtDate(c.expiresAt)) : "No expiry"}</td></tr>
+${c.withdrawnAt ? `<tr><td>Withdrawn</td><td>${esc(fmtDateTime(c.withdrawnAt))}${c.withdrawReason ? " – " + esc(c.withdrawReason) : ""}</td></tr>` : ""}</table>
+<p><img src="${esc(c.signature)}" alt="Client signature"></p>
+${c.practitionerName || c.practitionerSignature ? `<h2>Practitioner</h2><p>${esc(c.practitionerName)}</p>${c.practitionerSignature ? `<img src="${esc(c.practitionerSignature)}" alt="Practitioner signature">` : ""}` : ""}
+${c.hash ? `<h2>Integrity</h2><div class="hash">SHA-256 fingerprint: ${esc(c.hash)}</div>` : ""}</body></html>`;
+}
+async function saveFile(filename, data){
+  const type = filename.endsWith(".json") ? "application/json" : "text/html";
+  const blob = new Blob([data], {type: type + ";charset=utf-8"});
+  try{
+    if(window.claude && claude.use){ const d = await claude.use("downloads"); if(d){ await d.save({filename, data}); toast("File ready"); return true; } }
+  }catch(e){ if(e && e.code === "declined") return false; }
+  try{
+    const file = new File([blob], filename, {type});
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title: filename}); return true; }
+  }catch(e){ if(e && e.name === "AbortError") return false; }
+  try{
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000); toast("File saved to Downloads"); return true;
+  }catch(e){ toast("Couldn’t save the file here"); return false; }
+}
+function openConsent(id){
+  const c = S.consents.find(x => x.id === id); if(!c) return;
+  const events = S.audit.filter(a => a.refId === c.id).sort((a, b) => b.ts.localeCompare(a.ts));
+  const m = modal({
+    title: "Consent record", wide: true,
+    body: `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">${esc(c.templateTitle)}</h3>${badge(c)}</div>
+      <dl class="kv" style="margin-top:12px"><dt>Reference</dt><dd>${esc(c.ref)}</dd><dt>Client</dt><dd>${esc(c.clientName)}</dd>
+      <dt>Signed by</dt><dd>${esc(c.signerName)}${c.onBehalf ? ` <span class="sub">(on behalf – ${esc(c.relationship)})</span>` : ""}</dd>
+      <dt>Signed</dt><dd>${esc(fmtDateTime(c.signedAt))}</dd><dt>Valid until</dt><dd>${c.expiresAt ? esc(fmtDate(c.expiresAt)) : "No expiry"}</dd>
+      ${c.withdrawnAt ? `<dt>Withdrawn</dt><dd>${esc(fmtDateTime(c.withdrawnAt))}${c.withdrawReason ? " – " + esc(c.withdrawReason) : ""}</dd>` : ""}
+      ${c.practitionerName ? `<dt>Practitioner</dt><dd>${esc(c.practitionerName)}</dd>` : ""}</dl></div>
+      <div class="panel"><h3>Wording agreed to</h3><div class="tplbody">${esc(c.templateBody)}</div>
+        <div style="margin-top:8px">${c.items.map(i => `<div class="item-line"><span>${i.accepted ? "☑" : "☐"}</span><span>${esc(i.text)}</span></div>`).join("")}</div></div>
+      <div class="panel"><h3>Signatures</h3><img class="sigimg" src="${esc(c.signature)}" alt="Client signature" style="width:min(380px,100%)">
+        ${c.practitionerSignature ? `<p class="sub" style="margin:12px 0 4px">Practitioner</p><img class="sigimg" src="${esc(c.practitionerSignature)}" alt="Practitioner signature" style="width:min(380px,100%)">` : ""}
+        ${c.hash ? `<p class="note" style="word-break:break-all;margin:12px 0 0">Integrity fingerprint (SHA-256): ${esc(c.hash)}</p>` : ""}</div>
+      <div class="panel"><h3>Activity</h3>${events.length ? events.map(a => `<div class="item-line"><span class="sub" style="min-width:160px">${esc(fmtDateTime(a.ts))}</span><span>${esc(a.action)} – ${esc(a.detail)}</span></div>`).join("") : `<p class="note">No activity logged.</p>`}</div>`,
+    foot: `<button class="btn danger" id="xDel" style="margin-right:auto">Delete</button>${c.withdrawnAt ? "" : `<button class="btn" id="xWd">Withdraw consent</button>`}
+      <button class="btn" id="xDl">Download record</button>${status(c) === "active" ? "" : `<button class="btn primary" id="xRenew">Renew</button>`}`
+  });
+  m.q("#xDl").addEventListener("click", () => saveFile(`consent-${c.ref}.html`, recordHTML(c)));
+  const renew = m.q("#xRenew"); if(renew) renew.addEventListener("click", () => { m.close(); openConsentForm({clientId: c.clientId, templateId: c.templateId}); });
+  const wd = m.q("#xWd"); if(wd) wd.addEventListener("click", () => {
+    const w = modal({title: "Withdraw consent", body: `<p class="pre">Record when ${esc(c.clientName)} withdrew this consent. The record is kept, marked as withdrawn, and the change is logged.</p>
+      <label class="field"><span>Reason or note (optional)</span><textarea id="wReason"></textarea></label>`,
+      foot: `<button class="btn ghost" data-close>Cancel</button><button class="btn danger" id="wGo">Mark as withdrawn</button>`});
+    w.q("#wGo").addEventListener("click", async () => {
+      c.withdrawnAt = new Date().toISOString(); c.withdrawReason = w.q("#wReason").value.trim();
+      if(!(await save("consents", c))){ c.withdrawnAt = ""; return; }
+      await log("consent.withdraw", `${c.templateTitle} – ${c.clientName}${c.withdrawReason ? ": " + c.withdrawReason : ""}`, c.id);
+      w.close(); m.close(); refresh(); toast("Consent withdrawn"); openConsent(c.id);
+    });
+  });
+  m.q("#xDel").addEventListener("click", async () => {
+    const ok = await confirmDialog({title: "Delete this record?", message: "This permanently removes the signed record. If a client has withdrawn consent, use “Withdraw consent” instead so the history is kept.", ok: "Delete permanently", danger: true});
+    if(!ok) return;
+    try{ await DB.del("consents", c.id); }catch(e){ toast("Delete failed"); return; }
+    S.consents = S.consents.filter(x => x.id !== c.id); await log("consent.delete", `${c.templateTitle} – ${c.clientName} (${c.ref})`, c.id);
+    m.close(); refresh(); toast("Record deleted");
+  });
+}
+
+/* ---------- settings actions ---------- */
+async function saveSettings(){ return save("meta", S.settings); }
+function setPinFlow(){
+  const m = modal({title: "Set PIN", body: `<div id="pp"></div>`});
+  let first = "";
+  const pp = pinPad(m.q("#pp"), {
+    title: "Choose a PIN", sub: "6 digits",
+    onSubmit: async pin => {
+      if(!first){ first = pin; pp.setTitle("Confirm your PIN", "Enter it again"); return null; }
+      if(pin !== first){ first = ""; pp.setTitle("Choose a PIN", "6 digits"); return "PINs didn’t match. Start again."; }
+      const salt = uid(); const h = await hashPin(salt, pin);
+      if(!h){ return "PIN lock isn’t supported in this browser."; }
+      S.settings.pinSalt = salt; S.settings.pinHash = h; await saveSettings(); await log("security.pin_set", "");
+      m.close(); armIdle(); refresh(); toast("PIN set"); return null;
+    }
+  });
+}
+function verifyPinThen(title, fn){
+  const m = modal({title, body: `<div id="pp"></div>`});
+  pinPad(m.q("#pp"), {
+    title: "Enter current PIN", sub: "",
+    onSubmit: async pin => { if(await hashPin(S.settings.pinSalt, pin) !== S.settings.pinHash) return "Incorrect PIN"; m.close(); fn(); return null; }
+  });
+}
+function backupModal(){
+  const build = () => JSON.stringify({app:"ConsentVault", version:1, exportedAt:new Date().toISOString(),
+    settings:{org:S.settings.org, practitioner:S.settings.practitioner}, clients:S.clients, templates:S.templates, consents:S.consents, audit:S.audit});
+  const m = modal({
+    title: "Backup & restore", wide: true,
+    body: `<div class="panel"><h3>Backup</h3><p class="note">The backup file contains client details and signatures. Store it securely and delete copies you no longer need.</p>
+        <div class="actions"><button class="btn primary" id="bSave">Save backup file</button><button class="btn" id="bCopy">Copy to clipboard</button></div></div>
+      <div class="panel"><h3>Restore</h3><p class="note">Restoring merges records into this device by ID. Existing records with the same ID are overwritten; nothing else is deleted.</p>
+        <label class="field"><span>Choose a backup file</span><input id="rFile" type="file" accept=".json,application/json"></label>
+        <label class="field"><span>…or paste backup contents</span><textarea id="rText" placeholder="{ &quot;app&quot;: &quot;ConsentVault&quot; … }"></textarea></label>
+        <button class="btn" id="rGo">Restore</button></div>`
+  });
+  m.q("#bSave").addEventListener("click", () => saveFile(`consentvault-backup-${todayISO()}.json`, build()));
+  m.q("#bCopy").addEventListener("click", async () => { try{ await navigator.clipboard.writeText(build()); toast("Backup copied"); }catch(e){ toast("Copy isn’t available here"); } });
+  m.q("#rFile").addEventListener("change", e => { const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = () => { m.q("#rText").value = String(r.result); }; r.readAsText(f); });
+  m.q("#rGo").addEventListener("click", async () => {
+    let d; try{ d = JSON.parse(m.q("#rText").value); }catch(e){ toast("That doesn’t look like a valid backup"); return; }
+    if(!d || d.app !== "ConsentVault" || !Array.isArray(d.clients) || !Array.isArray(d.consents) || !Array.isArray(d.templates)){ toast("Not a ConsentVault backup file"); return; }
+    let n = 0;
+    try{
+      for(const c of d.clients) if(c && c.id && c.name){ await DB.put("clients", c); n++; }
+      for(const t of d.templates) if(t && t.id && t.title && Array.isArray(t.items)){ await DB.put("templates", t); n++; }
+      for(const r of d.consents) if(r && r.id && r.clientId && r.signature){ await DB.put("consents", r); n++; }
+      if(Array.isArray(d.audit)) for(const a of d.audit) if(a && a.id && a.ts){ await DB.put("audit", a); }
+      if(d.settings){ if(!S.settings.org) S.settings.org = d.settings.org || ""; if(!S.settings.practitioner) S.settings.practitioner = d.settings.practitioner || ""; await saveSettings(); }
+    }catch(e){ toast("Restore failed part-way. Check storage and try again."); return; }
+    await loadAll(); await log("backup.restore", n + " records"); m.close(); refresh(); toast("Restored " + n + " records");
+  });
+}
+function auditModal(){
+  const rows = S.audit.slice().sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 200);
+  modal({title: "Recent activity", wide: true, body: rows.length ? rows.map(a => `<div class="item-line"><span class="sub" style="min-width:170px">${esc(fmtDateTime(a.ts))}</span><span>${esc(a.action)} – ${esc(a.detail)}</span></div>`).join("") : `<div class="empty">No activity yet.</div>`});
+}
+
+/* ---------- click delegation ---------- */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  const id = b.dataset.id;
+  switch(b.dataset.act){
+    case "new-consent": openConsentForm(); break;
+    case "new-client": openClient(); break;
+    case "open-client": openClient(id); break;
+    case "open-consent": openConsent(id); break;
+    case "new-template": openTemplate(); break;
+    case "edit-template": openTemplate(id); break;
+    case "lock": lockNow(); break;
+    case "set-pin": case "change-pin": if(b.dataset.act === "set-pin") setPinFlow(); else verifyPinThen("Change PIN", setPinFlow); break;
+    case "remove-pin": verifyPinThen("Remove PIN", async () => { S.settings.pinHash = ""; S.settings.pinSalt = ""; await saveSettings(); await log("security.pin_removed", ""); clearTimeout(idleTimer); refresh(); toast("PIN removed"); }); break;
+    case "save-settings":
+      S.settings.org = $("#sOrg").value.trim(); S.settings.practitioner = $("#sPrac").value.trim();
+      if(await saveSettings()) toast("Settings saved"); break;
+    case "backup": backupModal(); break;
+    case "audit": auditModal(); break;
+    case "erase": {
+      const ok = await confirmDialog({title: "Erase all data?", message: "This permanently deletes every client, consent record, template and log entry on this device. Make a backup first if you may need anything.", ok: "Erase everything", danger: true, typeText: "ERASE"});
+      if(!ok) break;
+      try{ for(const s of ["clients","templates","consents","audit","meta"]) await DB.clear(s); }catch(err){ toast("Erase failed"); break; }
+      S.clients = []; S.consents = []; S.audit = []; S.templates = seedTemplates();
+      S.settings = {key:"settings", practitioner:"", org:"", pinSalt:"", pinHash:"", seeded:true};
+      for(const t of S.templates) await save("templates", t); await saveSettings(); clearTimeout(idleTimer); refresh(); toast("All data erased"); break;
+    }
+  }
+});
+
+/* ---------- init ---------- */
+(async function init(){
+  await openDB();
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  try{ await loadAll(); }catch(e){ toast("Could not read stored data"); }
+  if(!S.settings.seeded && !S.templates.length){
+    S.templates = seedTemplates(); for(const t of S.templates) await save("templates", t);
+  }
+  if(!S.settings.seeded){ S.settings.seeded = true; await saveSettings(); }
+  window.addEventListener("hashchange", go);
+  go();
+  if("serviceWorker" in navigator && location.protocol === "https:"){ navigator.serviceWorker.register("sw.js").catch(() => {}); }
+  if(S.settings.pinHash){ lockNow(); }
+})();
+
+})();
+</script>
+</body>
+</html>
