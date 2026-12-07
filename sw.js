@@ -1,6 +1,6 @@
 /* ConsentVault service worker – caches the app shell so it launches offline.
    Bump CACHE when you change any file, so devices pick up the new version. */
-const CACHE = "consentvault-v2";
+const CACHE = "consentvault-v3";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
